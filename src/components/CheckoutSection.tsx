@@ -99,7 +99,37 @@ export const CheckoutSection: React.FC<CheckoutSectionProps> = ({
     onClearCart();
   };
 
+  const [copied, setCopied] = useState(false);
+
+  const buildOrderText = (order: ConfirmedOrder) => {
+    const lines = [
+      `ĐƠN HÀNG HNCOOK #${order.orderCode}`,
+      `Người nhận: ${order.customerName}`,
+      `SĐT: ${order.phone}`,
+      `Địa chỉ: ${order.address}`,
+      ...order.items.map(
+        (i) => `- ${i.name} (${i.variantLabel}) x${i.quantity} = ${formatVND(i.price * i.quantity)}`,
+      ),
+      `Phí ship: ${order.shippingFee === 0 ? 'Miễn phí' : formatVND(order.shippingFee)}`,
+      `Tổng: ${formatVND(order.total)}`,
+      `Thanh toán: ${order.paymentMethod === 'cod' ? 'COD' : 'Chuyển khoản'}`,
+    ];
+    if (order.note) lines.push(`Ghi chú: ${order.note}`);
+    return lines.join('\n');
+  };
+
+  const handleSendZalo = async (order: ConfirmedOrder) => {
+    try {
+      await navigator.clipboard.writeText(buildOrderText(order));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+    window.open(`https://zalo.me/${COMPANY_INFO.phoneRaw}`, '_blank', 'noopener');
+  };
+
   const handleNewOrder = () => {
+    setCopied(false);
     setConfirmedOrder(null);
     setCustomerName('');
     setPhone('');
@@ -131,13 +161,13 @@ export const CheckoutSection: React.FC<CheckoutSectionProps> = ({
               </div>
               <div>
                 <p className="text-xs font-medium text-[#1B4D3E] tabular-nums">
-                  Đơn hàng #{confirmedOrder.orderCode} đã xác nhận — Chuẩn bị giao hàng
+                  Đơn hàng #{confirmedOrder.orderCode} · Bước cuối: gửi đơn cho HNCOOK
                 </p>
                 <h3 className="font-display text-2xl font-semibold text-zinc-900 mt-1">
                   Cảm ơn {confirmedOrder.customerName} đã tin dùng HNCOOK
                 </h3>
                 <p className="text-sm text-zinc-600 mt-1">
-                  Bộ phận kho vận sẽ liên hệ qua số <strong className="tabular-nums">{confirmedOrder.phone}</strong> trong vòng 30 phút làm việc để xác nhận lịch giao.
+                  Vui lòng bấm <strong>Gửi đơn qua tin nhắn</strong> hoặc <strong>Gửi đơn qua Zalo</strong> bên dưới để HNCOOK nhận đơn. Bộ phận kho vận sẽ liên hệ qua số <strong className="tabular-nums">{confirmedOrder.phone}</strong> để xác nhận lịch giao.
                 </p>
               </div>
             </div>
@@ -195,13 +225,39 @@ export const CheckoutSection: React.FC<CheckoutSectionProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleNewOrder}
-              className="px-6 py-3 bg-[#1B4D3E] hover:bg-[#143A2F] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-            >
-              Đặt thêm đơn hàng khác
-            </button>
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+              <a
+                href={`sms:${COMPANY_INFO.phoneRaw}?&body=${encodeURIComponent(buildOrderText(confirmedOrder))}`}
+                className="px-6 py-3 bg-[#1B4D3E] hover:bg-[#143A2F] text-white text-sm font-semibold rounded-lg transition-colors text-center"
+              >
+                Gửi đơn qua tin nhắn
+              </a>
+              <button
+                type="button"
+                onClick={() => handleSendZalo(confirmedOrder)}
+                className="px-6 py-3 bg-[#0068FF] hover:bg-[#0057D6] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+              >
+                Gửi đơn qua Zalo
+              </button>
+              <a
+                href={`tel:${COMPANY_INFO.phoneRaw}`}
+                className="px-6 py-3 border border-zinc-300 text-zinc-800 text-sm font-semibold rounded-lg text-center hover:border-[#1B4D3E]"
+              >
+                Gọi {COMPANY_INFO.phone}
+              </a>
+              <button
+                type="button"
+                onClick={handleNewOrder}
+                className="px-6 py-3 text-zinc-600 hover:text-zinc-900 text-sm font-semibold rounded-lg cursor-pointer"
+              >
+                Đặt thêm đơn hàng khác
+              </button>
+            </div>
+            {copied && (
+              <p className="mt-3 text-xs text-[#1B4D3E]">
+                Đã sao chép nội dung đơn. Trong Zalo, nhấn giữ ô chat và chọn Dán để gửi cho HNCOOK.
+              </p>
+            )}
           </div>
         ) : (
           <div className="grid lg:grid-cols-12 gap-8 items-start">
